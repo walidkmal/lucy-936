@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "prebuild": "node scripts/update.mjs --if-newer",
+    "prebuild": "echo lucy936: auto-update disabled in this fork",
     "start": "next start -p 3000",
     "update": "node scripts/update.mjs",
     "rollback": "node scripts/update.mjs --rollback",
