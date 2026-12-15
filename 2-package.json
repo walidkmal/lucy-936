@@ -1,0 +1,36 @@
+{
+  "name": "lucy-936",
+  "version": "1.5.4",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "prebuild": "echo lucy936: auto-update disabled in this fork",
+    "start": "next start -p 3000",
+    "update": "node scripts/update.mjs",
+    "rollback": "node scripts/update.mjs --rollback",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "mongodb": "^7.10.0",
+    "next": "^16.5.1",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5"
+  },
+  "description": "لوسي 936 — لوحة شغل شخصية بتربطها بإنستنكت بتاعتك. Lucy 936 — a personal board that plugs into your Instinct.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/girgiselyon-ai/lucy-936.git"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "overrides": {
+    "zod": "4.6.6"
+  }
+}
