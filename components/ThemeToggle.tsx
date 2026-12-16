@@ -12,7 +12,7 @@ const ORDER: ThemeMode[] = ['light', 'dark', 'auto'];
 const QUIET_MS = 2000;
 
 export default function ThemeToggle() {
-  const [mode, setMode] = useState<ThemeMode>('auto');
+  const [mode, setMode] = useState<ThemeMode>('dark');
   const [shown, setShown] = useState<ThemeName>('dark');
   const [pending, setPending] = useState<ThemeName | null>(null);
   const lastTouch = useRef<number>(Date.now());

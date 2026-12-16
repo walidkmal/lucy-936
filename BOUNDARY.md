@@ -12,7 +12,8 @@
 ## في الأم بس (عمرها ما تنزل التمبلت)
 
 - **عدّاد التركيبات**: `app/api/adopt` و`lib/adopt-store.ts` و
-  `lib/install-store-mongo.ts`. التمبلت مش بيستقبل ولا بيعرض رقم؛ بيبعت الإشارة بس.
+  `lib/install-store-mongo.ts`. التمبلت مش بيستقبل ولا بيعرض رقم، ولا فيه كارت «التركيبات»
+  (اتشال في 1.7.0)؛ بيبعت الإشارة بس.
 - **المستقبل**: `/api/adopt` بياخد `{"id","v"}` ويرفض أي حاجة تانية، وبيعدّ
   المعرّفات المختلفة مش النبضات.
 - **اسم اللوحة وعنوانها**: `board.config.json` في الأم فيه اسمها الحقيقي
@@ -32,6 +33,9 @@
   المتغيرات من غير أي قيمة.
 - الوثائق: `README.md`، `SETUP.md`، `UPDATE.md`، `SECURITY.md`،
   `SETUP-PROMPT-ar.md`، `SETUP-PROMPT-en.md`.
+- **شركات Lucy936**: `lib/companies.ts` و`app/api/companies*` و`app/api/decisions`
+  و`app/api/inbox` و`app/api/live` و`components/Companies.tsx` و`components/Office3D.tsx`.
+  دي ميزة منتج، مش بيانات صاحب المنتج، فبتنزل في التمبلت والأم زي بعض (1.7.0).
 - `scripts/update.mjs` و`scripts/private-paths.mjs`: التحديث من الإصدارات،
   والقايمة اللي بتمنع أي مسار خاص بالأم إنه ينزل بالغلط.
 - فحص التحديث وتنبيه النسخة الجديدة: `lib/release-notice.ts` و

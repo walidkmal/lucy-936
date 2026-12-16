@@ -32,12 +32,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#150d19',
+  themeColor: '#070409',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const themeBoot =
-    "(function(){try{var m=localStorage.getItem('lucy.theme.mode')||'auto';" +
+    "(function(){try{var m=localStorage.getItem('lucy.theme.mode')||'dark';" +
     `var h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'${BOARD_TZ}',hour:'2-digit',hour12:false}).format(new Date()))%24;` +
     "var t=(m==='light'||m==='dark')?m:((h>=6&&h<12)?'light':'dark');document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();";
   return (

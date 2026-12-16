@@ -25,6 +25,11 @@ import type { Goal, GoalView, Priority } from '@/lib/goals';
 import WelcomeVoice from './WelcomeVoice';
 import Strip14 from './Strip14';
 import ExpensesPlanet from './Expenses';
+import Companies from './Companies';
+import Office3D from './Office3D';
+import PlansPlanet from './Plans';
+import Start from './Start';
+import PlanetWhy from './PlanetWhy';
 import type { Ledger } from '@/lib/ledger-core';
 import { colorForProject, daysSince, ageLabel } from '@/lib/colors';
 import { BOARD_TZ, CREDIT, creditLine } from '@/lib/board-config';
@@ -123,42 +128,16 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
   const clockTime = new Intl.DateTimeFormat('en-GB', { timeZone: BOARD_TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(nowTick);
   const clockDate = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: BOARD_TZ, weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' }).format(nowTick);
 
-  // How many boards were built from the template. The number and nothing else:
-  // no name, no id, no board data. Read once when the board opens, and the
-  // per-version split is kept for the details panel. Mother board only.
-  const [adoptStats, setAdoptStats] = useState<{ installs: number; active7: number; forks: number | null } | null>(null);
-  const [adoptVersions, setAdoptVersions] = useState<Array<[string, number]>>([]);
-  const [adoptOpen, setAdoptOpen] = useState(false);
-  const [adoptHealth, setAdoptHealth] = useState<{ commit: string } | null>(null);
-  useEffect(() => {
-    if (demo) return;
-    let alive = true;
-    fetch('/api/adopt', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => {
-        if (!alive || !j) return;
-        // السيرفر بيرجّع عدد المعرّفات المختلفة، والنشِط آخر ٧ أيام، وتوزيع النسخ.
-        const forks = j.forks === null || j.forks === undefined ? null : Number(j.forks);
-        setAdoptStats({
-          installs: Number(j.installs) || 0,
-          active7: Number(j.active7) || 0,
-          forks: typeof forks === 'number' && Number.isFinite(forks) ? forks : null,
-        });
-        const rows: Array<[string, number]> = Array.isArray(j.versions)
-          ? (j.versions as any[])
-              .map((r) => [String(r?.v ?? ''), Number(r?.n) || 0] as [string, number])
-              .filter(([v, n]) => Boolean(v) && n > 0)
-          : [];
-        setAdoptVersions(rows.sort((a, b) => b[1] - a[1]));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [demo]);
-
   // تنبيه النسخة الجديدة: بيتقرا مرة واحدة لما اللوحة تفتح، وبس لو قفل الهوية شغال.
-  const [notice, setNotice] = useState<{ current: string; latest: string; oneLine: string; publishedAt: string | null; steps: string[] } | null>(null);
+  const [notice, setNotice] = useState<{
+    current: string;
+    latest: string;
+    oneLine: string;
+    publishedAt: string | null;
+    steps: string[];
+    deployHook: boolean;
+    releaseUrl: string;
+  } | null>(null);
   const [noticeOpen, setNoticeOpen] = useState(false);
   useEffect(() => {
     if (demo) return;
@@ -173,7 +152,30 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
           oneLine: String(j.oneLine || ''),
           publishedAt: j.publishedAt ? String(j.publishedAt) : null,
           steps: Array.isArray(j.steps) ? (j.steps as any[]).map((x) => String(x)) : [],
+          deployHook: Boolean(j.deployHook),
+          releaseUrl: String(j.releaseUrl || ''),
         });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [demo]);
+  // الشركات: العدد وحاجات مستنية قرار صاحب اللوحة — بيتقرا مرة عند الفتح
+  const [coStat, setCoStat] = useState<{ companies: number; open: number; jobs: number } | null>(null);
+  // الشركات نفسها (مش العدد بس): الكوزموس بيرسمها كأجسام
+  // الكوزموس: أنهي شركة/دور اتفتح من الدوسة على الجسم
+  const [coFocus, setCoFocus] = useState<{ companyId?: string; roleId?: string } | null>(null);
+  const [coDoc, setCoDoc] = useState<{ companies: Array<{ id: string; name: string; archived?: boolean; roles?: Array<{ id: string; name: string; archived?: boolean }> }> } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/companies', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive) return;
+        if (j?.summary) setCoStat(j.summary);
+        const cos = Array.isArray(j?.companies) ? j.companies : j?.doc?.companies;
+        if (Array.isArray(cos)) setCoDoc({ companies: cos });
       })
       .catch(() => {});
     return () => {
@@ -184,6 +186,17 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
   const brandOn = board?.settings?.brandLock !== false;
   const [updating, setUpdating] = useState(false);
   const [updateMsg, setUpdateMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // اسم متغير البيئة اللي بيتنسخ — الاسم بس، مفيش أي سر هنا.
+  const [copied, setCopied] = useState(false);
+  async function copyHookVar() {
+    try {
+      await navigator.clipboard.writeText('DEPLOY_HOOK_URL');
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
+    }
+  }
   async function runUpdate() {
     if (updating) return;
     setUpdating(true);
@@ -206,32 +219,35 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
     }
   }
 
-  // the panel's own facts are read when it opens, not on every board load
+  // Esc closes the new-version panel
   useEffect(() => {
-    if (!adoptOpen || adoptHealth) return;
-    fetch('/api/health', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => j && setAdoptHealth({ commit: String(j.version || '') }))
-      .catch(() => {});
-  }, [adoptOpen, adoptHealth]);
-
-  // Esc closes the panel
-  useEffect(() => {
-    if (!adoptOpen) return;
+    if (!noticeOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAdoptOpen(false);
+      if (e.key === 'Escape') setNoticeOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [adoptOpen]);
+  }, [noticeOpen]);
 
   const [savedAt, setSavedAt] = useState('');
-  const [view, setView] = useState<'cosmos' | PlanetId | 'settings'>('cosmos');
+  const [view, setView] = useState<'cosmos' | PlanetId | 'settings' | 'companies' | 'office' | 'start'>('cosmos');
   // a view can be opened directly, so a link can land on مصاريف or any planet
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('view');
-    if (wanted) setView(wanted as 'cosmos' | PlanetId | 'settings');
+    if (wanted) setView(wanted as 'cosmos' | PlanetId | 'settings' | 'companies' | 'office' | 'start');
   }, []);
+  // لوحة جديدة تمامًا: أول حاجة يشوفها شاشة البداية، مرة واحدة بس.
+  // لازم تفضل مع باقي الـhooks فوق أي early return، وإلا ترتيب الـhooks بيتلخبط.
+  const [startSeen, setStartSeen] = useState(false);
+  useEffect(() => {
+    if (startSeen || !board || demo) return;
+    const empty = (board.projects || []).length === 0 && (board.memories || []).length === 0;
+    if (empty) {
+      setStartSeen(true);
+      setView('start');
+    }
+  }, [board, demo, startSeen]);
+
   const [noteTarget, setNoteTarget] = useState<NoteTarget | null>(null);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState<Status[]>([]);
@@ -743,6 +759,12 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
 
   // «ابدأ من هنا»: one click picks the smallest ready task and opens it where it lives
   function startHere() {
+    // لوحة جديدة وفاضية: «ابدأ من هنا» بيفتح شاشة البداية بدل تاب فاضي
+    const empty = board ? (board.projects || []).length === 0 && (board.memories || []).length === 0 : false;
+    if (empty) {
+      setView('start');
+      return;
+    }
     const pick = board ? pickStart(board, owner) : null;
     if (!pick) {
       // nothing is ready: still open something real, so the card is never a dead click
@@ -1300,9 +1322,15 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
               board={board}
               sel={null}
               spend={spend}
+              companies={coDoc?.companies || []}
               onMemory={(id) => setMemOpen(id)}
               onPick={(s2) => {
                 if (!s2) return;
+                if (s2.companyId) {
+                  setCoFocus({ companyId: s2.companyId, roleId: s2.jobId });
+                  setView('companies');
+                  return;
+                }
                 if (s2.fileId) {
                   setFileOpen({ id: s2.fileId, projectId: s2.projectId });
                   return;
@@ -1320,7 +1348,79 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
         )}
 
         <nav className="rail" aria-label="أقسام اللوحة">
-          {PLANETS.map((pl) => {
+          <div className="entry-cards">
+            <button className="entry-card" onClick={() => setView('projects')} title="الشغل اللي ماشي دلوقتي">
+              <span>
+                <span className="entry-name">بيحصل دلوقتي</span>
+                <span className="entry-sub">تاسكات شغالة + وكلاء بيشتغلوا</span>
+              </span>
+              <span className="entry-num mono">{stats.open + (board.agentsLive || []).filter((a) => a.state === 'running').length}</span>
+            </button>
+            <button
+              className="entry-card"
+              onClick={() => setView((coStat?.open || 0) > 0 ? 'companies' : 'governance')}
+              title="اللي مستني كلمة منك"
+            >
+              <span>
+                <span className="entry-name">مستني منك</span>
+                <span className="entry-sub">ملاحظات + قرارات شركات + تصحيحات ذاكرة</span>
+              </span>
+              <span className="entry-num mono">
+                {(board.notes || []).filter((n) => n.status === 'open').length + (coStat?.open || 0) + (stats.pendingMem || 0)}
+              </span>
+            </button>
+            <button className="entry-card" onClick={() => setView('goals')} title="الأهداف والاتجاه">
+              <span>
+                <span className="entry-name">الصورة الكبيرة</span>
+                <span className="entry-sub">الأهداف واللي جاي</span>
+              </span>
+              <span className="entry-num mono">{railStats.goalsCount}</span>
+            </button>
+          </div>
+
+          {(() => {
+            const info = planetStat('goals', board, railStats);
+            return (
+              <button
+                className={`railcard glass${view === 'goals' ? ' on' : ''}${info.wired ? '' : ' closed'}`}
+                onClick={() => setView('goals')}
+                aria-current={view === 'goals' ? 'page' : undefined}
+                title={`الأهداف — ${info.stat}`}
+              >
+                <span className="rc-top"><span className="rc-glyph">✦</span><span className="rc-name">الأهداف</span></span>
+                <span className="rc-stat">{info.stat}</span>
+              </button>
+            );
+          })()}
+          {(
+            <button
+              className={`railcard glass${view === 'companies' ? ' on' : ''}`}
+              onClick={() => setView('companies')}
+              aria-current={view === 'companies' ? 'page' : undefined}
+              title="الشركات والأدوار وصندوق القرارات"
+            >
+              <span className="rc-top"><span className="rc-glyph">⬢</span><span className="rc-name">الشركات</span></span>
+              <span className="rc-stat">
+                {coStat === null
+                  ? 'الأدوار والقرارات'
+                  : coStat.open > 0
+                    ? `${coStat.open} مستني قرارك`
+                    : `${coStat.companies} شركة · ${coStat.jobs} شغلانة`}
+              </span>
+            </button>
+          )}
+          {(
+            <button
+              className={`railcard glass${view === 'office' ? ' on' : ''}`}
+              onClick={() => setView('office')}
+              aria-current={view === 'office' ? 'page' : undefined}
+              title="الشركات كمكان: أوضة لكل شركة ومكتب لكل دور"
+            >
+              <span className="rc-top"><span className="rc-glyph">▣</span><span className="rc-name">المكتب 3D</span></span>
+              <span className="rc-stat">{coStat === null ? 'الشركات كمكان' : `${coStat.companies} أوضة`}</span>
+            </button>
+          )}
+          {PLANETS.filter((p) => p.id !== 'goals').map((pl) => {
             const info = planetStat(pl.id, board, railStats);
             return (
               <Fragment key={pl.id}>
@@ -1333,20 +1433,6 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
                 <span className="rc-top"><span className="rc-glyph">{pl.glyph}</span><span className="rc-name">{pl.name}</span></span>
                 <span className="rc-stat">{info.stat}</span>
               </button>
-              {pl.id === 'projects' && !demo && (
-                <button
-                  type="button"
-                  className={`railcard glass adopt-card${adoptOpen ? ' on' : ''}`}
-                  onClick={() => setAdoptOpen(true)}
-                  aria-haspopup="dialog"
-                  aria-expanded={adoptOpen}
-                  title="افتح تفاصيل التركيبات"
-                >
-                  <span className="rc-top"><span className="rc-glyph">⬡</span><span className="rc-name">التركيبات</span></span>
-                  <span className="rc-stat mono rc-num">{adoptStats === null ? '…' : adoptStats.installs}</span>
-                  <span className="rc-note">{adoptStats === null ? '' : `${adoptStats.active7} شغالة آخر ٧ أيام`}</span>
-                </button>
-              )}
               {pl.id === 'projects' && !demo && notice && (
                 <button
                   type="button"
@@ -1380,67 +1466,6 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
           </div>
         </nav>
 
-        {!demo && adoptOpen && (
-          <div className="adopt-backdrop" onClick={() => setAdoptOpen(false)}>
-            <div
-              className="adopt-panel glass"
-              role="dialog"
-              aria-modal="true"
-              aria-label="التركيبات"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="adopt-head">
-                <span className="adopt-title"><span className="rc-glyph">⬡</span> التركيبات</span>
-                <button type="button" className="iconbtn" onClick={() => setAdoptOpen(false)} title="اقفل (Esc)">×</button>
-              </div>
-              <div className="adopt-total">
-                <b className="mono">{adoptStats === null ? '…' : adoptStats.installs}</b>
-                <span>لوحة سجّلت نفسها من التمبلت</span>
-              </div>
-              <div className="adopt-row">
-                <span>شغالة آخر ٧ أيام</span>
-                <b className="mono">{adoptStats === null ? '…' : adoptStats.active7}</b>
-              </div>
-              <div className="adopt-row">
-                <span>نسخ على GitHub (فوركات)</span>
-                <b className="mono">{adoptStats === null || adoptStats.forks === null ? '…' : adoptStats.forks}</b>
-              </div>
-              <div className="adopt-sec">التوزيع على النسخ</div>
-              {adoptVersions.length ? (
-                <ul className="adopt-list">
-                  {adoptVersions.map(([v, n]) => (
-                    <li key={v}>
-                      <span className="mono">{v}</span>
-                      <b className="mono">{n}</b>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="adopt-empty">مفيش تركيبات مسجّلة لسه.</div>
-              )}
-              <div className="adopt-sec">التمبلت</div>
-              <a className="adopt-link" href={TEMPLATE_REPO} target="_blank" rel="noopener noreferrer">
-                ريبو لوسي 936 على GitHub ↗
-              </a>
-              <div className="adopt-row">
-                <span>آخر إصدار منشور</span>
-                <b className="mono">{TEMPLATE_RELEASE}</b>
-              </div>
-              {adoptHealth && adoptHealth.commit && (
-                <div className="adopt-row">
-                  <span>نسخة اللوحة الشغالة</span>
-                  <b className="mono">{adoptHealth.commit}</b>
-                </div>
-              )}
-              <div className="adopt-note">
-                اللي بيوصل من اللوحات: معرّف تركيبة عشوائي ورقم النسخة، مرة وقت الإعداد وبعدها مرة
-                كل يوم. مفيش اسم، ولا إيميل، ولا لينك لوحة، ولا IP محفوظ. والعدد اللي فوق هو عدد
-                المعرّفات المختلفة، مش عدد النبضات.
-              </div>
-            </div>
-          </div>
-        )}
-
         {!demo && noticeOpen && notice && (
           <div className="adopt-backdrop" onClick={() => setNoticeOpen(false)}>
             <div
@@ -1473,11 +1498,50 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
                   <li key={step}>{step}</li>
                 ))}
               </ol>
-              <button type="button" className="btn-sm adopt-update" onClick={runUpdate} disabled={updating}>
-                {updating ? 'بيحدّث…' : 'حدّث الآن'}
-              </button>
-              {updateMsg && (
-                <div className={`adopt-note ${updateMsg.ok ? 'good' : 'bad'}`}>{updateMsg.text}</div>
+              {notice.deployHook ? (
+                <>
+                  <button type="button" className="btn-sm adopt-update" onClick={runUpdate} disabled={updating}>
+                    {updating ? 'بينشر…' : 'حدّث الآن'}
+                  </button>
+                  {updateMsg && (
+                    <div className={`adopt-note ${updateMsg.ok ? 'good' : 'bad'}`}>{updateMsg.text}</div>
+                  )}
+                </>
+              ) : (
+                <div className="hook-setup">
+                  <div className="adopt-sec">الزرار محتاج خطوة إعداد واحدة على Vercel</div>
+                  <ol className="notice-steps">
+                    <li>
+                      افتح مشروع اللوحة في Vercel، وبعدين{' '}
+                      <span className="ltr mono" dir="ltr">Settings → Git → Deploy Hooks</span>.
+                    </li>
+                    <li>
+                      اعمل Hook على فرع <code className="mono">main</code> وسمّيه <code className="mono">update</code>،
+                      وانسخ اللينك اللي هيطلع.
+                    </li>
+                    <li>
+                      من{' '}
+                      <span className="ltr mono" dir="ltr">Project → Settings → Environment Variables</span>{' '}
+                      ضيف متغير اسمه <code className="mono">DEPLOY_HOOK_URL</code> وقيمته اللينك، على{' '}
+                      <span className="ltr mono" dir="ltr">Production</span>.
+                    </li>
+                    <li>اعمل Redeploy مرة واحدة. بعد كده الزرار ده بينشر النسخة الجديدة بضغطة.</li>
+                  </ol>
+                  <div className="hook-actions">
+                    <button type="button" className="btn-sm" onClick={copyHookVar}>
+                      {copied ? 'اتنسخ ✓' : 'انسخ اسم المتغير'}
+                    </button>
+                    {notice.releaseUrl ? (
+                      <a className="btn-sm hook-link" href={notice.releaseUrl} target="_blank" rel="noopener noreferrer">
+                        صفحة الإصدار على GitHub
+                      </a>
+                    ) : null}
+                  </div>
+                  <div className="adopt-note">
+                    لينك الهوك مفتاح تشغيل نشر مش باسورد حسابك: بيتحفظ في إعدادات Vercel على السيرفر، واللوحة نفسها
+                    مش بتخزنه.
+                  </div>
+                </div>
               )}
               <div className="adopt-note">
                 التحديث بيغيّر الكود بس؛ بياناتك في داتابيزك ومش بتتلمس.
@@ -1487,13 +1551,26 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
         )}
 
         {view !== 'cosmos' && (
-          <aside className="panel" role="region" aria-label={PLANETS.find((x) => x.id === view)?.name || 'الإعدادات'}>
+          <aside className="panel" role="region" aria-label={view === 'start' ? 'ابدأ' : view === 'companies' ? 'الشركات' : view === 'office' ? 'المكتب 3D' : PLANETS.find((x) => x.id === view)?.name || 'الإعدادات'}>
             <div className="panel-bar">
               <button className="iconbtn" title="اقفل البانل وارجع للكوزموس" onClick={() => setView('cosmos')}>×</button>
-              <span className="panel-title">{PLANETS.find((x) => x.id === view)?.name || 'الإعدادات'}</span>
+              <span className="panel-title">{view === 'start' ? 'ابدأ' : view === 'companies' ? 'الشركات' : view === 'office' ? 'المكتب 3D' : PLANETS.find((x) => x.id === view)?.name || 'الإعدادات'}</span>
             </div>
             <div className="panel-body" ref={panelBodyRef}>
+        <PlanetWhy view={view} />
         {save === 'error' && <div className="banner">آخر تعديل مش اتحفظ على السيرفر. <button className="btn-sm" onClick={() => setEditVersion((v) => v + 1)}>جرّب تحفظ تاني</button></div>}
+
+        {view === 'plans' && (
+          <>
+            <PlanetHead
+              title="الخطط"
+              en="plans"
+              sub="جدول حالة لكل خطة: البند، وحالته الحقيقية (اتبني / شغال عليه / على الورق)، والإصدار اللي نزل فيه، والتاريخ. الجدول ده هو مصدر الحقيقة الوحيد لتنفيذ الخطة — مش الدوك ومش الشات."
+              onBack={() => setView('cosmos')}
+            />
+            <PlansPlanet initial={board.plans} />
+          </>
+        )}
 
         {view === 'files' && (
           <>
@@ -1583,8 +1660,16 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
               <Cosmos3D
                 board={board}
                 sel={cosmosSel}
+                companies={coDoc?.companies || []}
                 onMemory={(id) => setMemOpen(id)}
                 onPick={(s2) => {
+                  if (s2.companyId) {
+                    setCoFocus({ companyId: s2.companyId, roleId: s2.jobId });
+                    setCosmosSel(null);
+                    setCosmosMode(false);
+                    setView('companies');
+                    return;
+                  }
                   if (s2.fileId) {
                     setFileOpen({ id: s2.fileId, projectId: s2.projectId });
                     return;
@@ -1813,6 +1898,22 @@ export default function Dashboard({ owner, demo = false }: { owner: string; demo
               {memVisible.map((m) => <Fragment key={m.id}>{renderMemory({ m })}</Fragment>)}
             </div>
           </>
+        )}
+
+        {view === 'start' && <Start owner={owner} onDone={() => { setView('projects'); void (async () => { const r = await fetch('/api/state', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j?.state) setBoard(j.state); } })(); }} />}
+
+        {view === 'companies' && (
+          <Companies demo={demo} focus={coFocus} onSummary={(sm) => setCoStat({ companies: sm.companies, open: sm.open, jobs: sm.jobs })} />
+        )}
+
+        {view === 'office' && (
+          <Office3D
+            cosmos={PLANETS.map((pl) => {
+              const info = planetStat(pl.id, board, railStats);
+              return { id: pl.id, name: pl.name, glyph: pl.glyph, stat: info.stat, wired: info.wired };
+            })}
+            onOpen={(id) => setView(id as PlanetId)}
+          />
         )}
 
         {view === 'settings' && (

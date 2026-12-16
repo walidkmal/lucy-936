@@ -8,6 +8,8 @@ export type SurfaceEntry = {
 };
 
 export const SURFACE: SurfaceEntry[] = [
+  { method: 'GET', path: '/api/plans', what: 'جدول حالة الخطط — البند وحالته والإصدار اللي نزل فيه', who: 'الاتنين' },
+  { method: 'POST', path: '/api/plans', what: 'كتابة جدول الخطط: خطة كاملة أو سطر واحد بيتحدث مع كل إصدار', who: 'لوسي' },
   { method: 'POST', path: '/api/sync', what: 'تحديث المشاريع والخطوات والتاسكات بالـ id — الخانات اللي عدّلها بإيده مش بتتغير', who: 'لوسي' },
   { method: 'GET', path: '/api/memory/pending', what: 'تصحيحات الذاكرة المستنية', who: 'لوسي' },
   { method: 'POST', path: '/api/memory/resolve', what: 'تأكيد تصحيح ذكرى (applied أو rejected)', who: 'لوسي' },

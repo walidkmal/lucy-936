@@ -2,12 +2,14 @@
 
 import type { Board } from '@/lib/types';
 import { val } from '@/lib/types';
+import { SURFACE } from '@/lib/surface';
 
-export type PlanetId = 'goals' | 'projects' | 'expenses' | 'memory' | 'files' | 'governance' | 'agents' | 'providers' | 'tools' | 'devices' | 'accounts';
+export type PlanetId = 'goals' | 'projects' | 'plans' | 'expenses' | 'memory' | 'files' | 'governance' | 'agents' | 'providers' | 'tools' | 'devices' | 'accounts';
 
 export const PLANETS: Array<{ id: PlanetId; name: string; en: string; glyph: string }> = [
   { id: 'goals', name: 'الأهداف', en: 'goals', glyph: '✦' },
   { id: 'projects', name: 'المشاريع', en: 'projects', glyph: '◍' },
+  { id: 'plans', name: 'الخطط', en: 'plans', glyph: '▦' },
   { id: 'expenses', name: 'المصاريف', en: 'expenses', glyph: '◇' },
   { id: 'memory', name: 'الذاكرة', en: 'memory', glyph: '◌' },
   { id: 'files', name: 'الملفات', en: 'files', glyph: '▤' },
@@ -89,6 +91,17 @@ export function planetStat(id: PlanetId, board: Board, s: CosmosStats): { stat: 
       };
     case 'projects':
       return { stat: `${board.projects.length} مشروع · ${s.open} تاسك شغال`, wired: true };
+    case 'plans': {
+      const plans = board.plans || [];
+      const items = plans.flatMap((p) => p.items || []);
+      const built = items.filter((i) => i.state === 'built').length;
+      return {
+        stat: plans.length
+          ? `${built} من ${items.length} اتبني · ${plans.length === 1 ? 'خطة واحدة' : `${plans.length} خطط`}`
+          : 'مفيش خطة مسجلة',
+        wired: plans.length > 0,
+      };
+    }
     case 'expenses': {
       const total = s.spendMonth ?? 0;
       const pct = s.spendPct ?? null;
@@ -115,7 +128,7 @@ export function planetStat(id: PlanetId, board: Board, s: CosmosStats): { stat: 
     case 'providers':
       return { stat: 'Vercel + Blob + Drive (عن طريق لوسي)', wired: true };
     case 'tools':
-      return { stat: '10 endpoints حقيقية للوحة', wired: true };
+      return { stat: `${SURFACE.length} endpoint حقيقية للوحة`, wired: true };
     case 'devices':
       return { stat: 'مش موصولة لسه', wired: false };
     case 'accounts':

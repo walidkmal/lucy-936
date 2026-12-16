@@ -38,6 +38,15 @@ Fixed rules before any step:
 - The upstream repo is read-only. Work on my own copy.
 - Leave the LICENSE file and the footer credit exactly as they are.
 - If a step fails, try another way yourself, then tell me exactly why with the error code.
+- Never switch off or stop anything in the board yourself: no cron, no automatic update, no
+  notifications, no outside service, no identity lock, no setting. If something looks risky or
+  unwanted, explain it in plain words, show the user what it does and that it is safe, and leave
+  the decision to them — they are the one who switches it off and on.
+  The reason is real and it happened: the first person to install the board had an assistant
+  switch off the daily update cron on its own ("so no code runs on your account without review")
+  and told them after doing it. The intent was good, and the decision was not the assistant's.
+- Every switch in Settings must carry one plain line beside it: what it does, and what stops if it
+  is switched off. That line is part of the work, not an extra.
 
 Steps in order:
 
@@ -218,6 +227,9 @@ Steps in order:
      returns updateAvailable=false while I am on the latest release.
    - Tell me in the report how to roll back if a new release breaks something, and that the backup
      restores the code only, not the database.
+   - Do not switch that cron off, remove it or disable it yourself. If you think it is risky for
+     my account, explain why and show me that it is safe, and leave the decision to me. If I want
+     it stopped, I stop it with my own hand.
 
 11) Security — verify it yourself, do not assume
    - The headers on every page: X-Robots-Tag: noindex, X-Frame-Options: DENY,
@@ -341,8 +353,34 @@ Steps in order:
    - Nothing to write: both are computed from projects, tasks, memory and files.
      If the tasks are right, the card is right.
 
+   Companies and roles (if the board owner asks about them)
+   - A company is a container of roles. A role has its instructions, memory, limits, queue and
+     performance record, and the owner's own Instinct is the COO that distributes and reviews.
+     An employee here is a role the Instinct runs — not a separate agent with its own account.
+   - GET /api/companies returns companies, roles, jobs, the decision inbox and the decision log.
+     POST to it with the same key: company.create / role.add / role.update / role.memory.add.
+   - Work: POST /api/companies/jobs — job.create (the spend cap is enforced before the write, and
+     anything over it returns 409 and lands in the decision inbox), job.deliver, job.review.
+   - Decision inbox: GET /api/inbox, answer with POST /api/inbox {"action":"answer"}. Undo:
+     POST /api/decisions {"action":"undo","id":"..."} — undoable decisions only.
+   - Live view: GET /api/live returns the latest events and every role's state; ?since=<event>
+     for only what is new.
+   - The 3D office is a read-only view over the same data; nothing is written from it.
+   - Plans: the Plans tab is the single source of truth for how far any plan got. One row
+     per plan item: built / in progress / on paper, the version it actually shipped in,
+     and the date. Standing rule: every plan we make gets a table here, and every release
+     updates its row. Write with GET /api/plans and POST either a whole plan {plan} or a
+     single row {planId, itemId, state, version, date}. Only the three states exist — no
+     percentages, and never mark an item built before it is in a release.
+   - No seeded data: never create a company, a role or a job yourself. If there are none, tell the
+     board owner to start from the Companies tab with their own hand.
+
    Settings
    - Board name and timezone: board.config.json. Owner name: the wizard.
+   - Every switch in Settings carries one plain line beside it: what it does, and what stops if it
+     is switched off — the automatic update, the install signal, notifications, the outside
+     services (OCR, images, the short link), the identity lock. No switch without that line, and
+     no switch is turned off or on except by the board owner's own hand.
    - Hiding memory kinds from the board: settings.hiddenKinds inside POST /api/state with the session.
    - Password: /api/auth/reset-token then /api/auth/reset with RECOVERY_CODE.
 

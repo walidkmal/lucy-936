@@ -18,6 +18,10 @@ export type Notice = {
   oneLine: string;
   updateAvailable: boolean;
   locked: boolean;
+  /** الهوك متظبط على السيرفر؟ لو لأ، الواجهة بتشرح إزاي يتظبط بدل زرار ميت. */
+  deployHook: boolean;
+  /** صفحة الإصدار على GitHub — لينك مباشر لتفاصيل النسخة. */
+  releaseUrl: string;
   steps: string[];
 };
 
@@ -67,6 +71,11 @@ export function updateSteps(deployHook: boolean): string[] {
   ];
 }
 
+export function releaseUrlFor(tag: string): string {
+  if (!tag) return '';
+  return `https://github.com/${UPSTREAM.owner}/${UPSTREAM.repo}/releases/tag/${tag}`;
+}
+
 export function buildNotice(info: ReleaseInfo | null, opts: { locked: boolean; deployHook: boolean }): Notice {
   const latest = info?.tag || '';
   const updateAvailable = !opts.locked && Boolean(latest) && compareVersions(latest, APP_VERSION) > 0;
@@ -77,6 +86,8 @@ export function buildNotice(info: ReleaseInfo | null, opts: { locked: boolean; d
     oneLine: info ? firstLine(info.body) : '',
     updateAvailable,
     locked: opts.locked,
+    deployHook: opts.deployHook,
+    releaseUrl: releaseUrlFor(latest),
     steps: opts.locked ? [] : updateSteps(opts.deployHook),
   };
 }

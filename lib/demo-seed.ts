@@ -1,5 +1,6 @@
 import { forceDocMongo, mongoMode } from './store-mongo';
 import { writeBlob } from './store';
+import { writeDemoCompanies } from './demo-companies';
 
 /**
  * بيانات الديمو: أهداف ومصاريف وأرصدة وهمية بالكامل.
@@ -173,15 +174,16 @@ export function demoLedger() {
 }
 
 /** بيكتب مستندات الديمو التلاتة: اللوحة والأهداف والمصاريف. */
-export async function writeDemoDocs(board: any): Promise<{ goals: boolean; ledger: boolean }> {
+export async function writeDemoDocs(board: any): Promise<{ goals: boolean; ledger: boolean; companies: boolean }> {
   const goals = demoGoals();
   const ledger = demoLedger();
+  const companies = await writeDemoCompanies();
   if (mongoMode()) {
     await forceDocMongo('goals', goals);
     await forceDocMongo('ledger', ledger);
-    return { goals: true, ledger: true };
+    return { goals: true, ledger: true, companies };
   }
   await writeBlob('board/goals.json', goals);
   await writeBlob('board/ledger.json', ledger);
-  return { goals: true, ledger: true };
+  return { goals: true, ledger: true, companies };
 }

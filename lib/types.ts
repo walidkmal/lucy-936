@@ -1,3 +1,5 @@
+import type { Plan } from './plans';
+
 export type Src = 'sync' | 'manual';
 export type F = { v: string; src: Src; at?: string };
 
@@ -146,6 +148,10 @@ export type Board = {
   decisions?: Decision[];
   accounts?: Account[];
   snapshot?: Snapshot | null;
+  /** جدول حالة الخطط — سطر لكل بند بحالته الحقيقية والإصدار اللي نزل فيه. */
+  plans?: Plan[];
+  /** الزرع الأول اتعمل؟ عشان الخطة اللي صاحب اللوحة مسحها ما ترجعش لوحدها. */
+  plansSeeded?: boolean;
 };
 
 export const STATUSES = ['not_started', 'in_progress', 'blocked', 'waiting', 'done'] as const;

@@ -49,7 +49,7 @@ export function readMode(): ThemeMode {
   } catch {
     /* private mode */
   }
-  return 'auto';
+  return 'dark';
 }
 
 export function saveMode(mode: ThemeMode): void {

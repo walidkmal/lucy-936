@@ -4,7 +4,9 @@ import { loadState } from '@/lib/store';
 import { writeBlob } from '@/lib/store';
 import { mongoMode, forceDocMongo } from '@/lib/store-mongo';
 import { brandLocked } from '@/lib/release-notice';
-import { getAuth } from '@/lib/auth';
+import { SESSION_COOKIE, sessionValid } from '@/lib/auth';
+import { cookies } from 'next/headers';
+import { releaseUrlFor } from '@/lib/release-notice';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +26,10 @@ async function run(req: Request) {
   const bearer = req.headers.get('authorization') || '';
   const secret = process.env.CRON_SECRET || '';
   const okCron = Boolean(secret) && bearer === `Bearer ${secret}`;
-  const okSession = Boolean(await getAuth());
+  // الجلسة الحقيقية بتتأكد من الكوكي الموقّع، مش من مجرد إن اللوحة ليها كلمة سر:
+  // غير كده أي حد يعرف الرابط يقدر يشغّل نشر من بره.
+  const jar = await cookies();
+  const okSession = await sessionValid(jar.get(SESSION_COOKIE)?.value);
   if (!okCron && !okSession) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
@@ -82,13 +87,16 @@ async function run(req: Request) {
   // 3) تنبيه النشر
   const hook = process.env.DEPLOY_HOOK_URL || '';
   if (!hook) {
+    // مش خطأ: النسخة الاحتياطية اتعملت، والناقص خطوة إعداد واحدة عند صاحب اللوحة.
     return NextResponse.json({
       ok: false,
+      needsSetup: true,
       backup,
       current: APP_VERSION,
       latest,
-      error: 'مفيش DEPLOY_HOOK_URL. النسخة الاحتياطية اتعملت، بس مفيش طريقة تشغّل نشر من هنا.',
-    }, { status: 400 });
+      releaseUrl: releaseUrlFor(latest),
+      message: 'النسخة الاحتياطية اتعملت. عشان الزرار ينشر لوحده، ضيف DEPLOY_HOOK_URL في إعدادات مشروعك على Vercel — أو حدّث بإيدك بالخطوات اللي تحت.',
+    });
   }
   try {
     const res = await fetch(hook, { method: 'POST' });
