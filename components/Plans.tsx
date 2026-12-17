@@ -17,9 +17,130 @@ const shortDate = (iso?: string) => {
  * القراءة من /api/plans (اللي بيزرع الجدول أول مرة)، والكتابة من إنستنكت مع
  * كل إصدار. الشاشة دي للقراءة — عشان الحالة تفضل من مصدر واحد.
  */
+/**
+ * صورة تقدّم الخطة — بتترسم في المتصفح على canvas، والأرقام جاية من نفس
+ * بيانات الجدول (مفيش رقم مكتوب بالإيد). العربي بيتشكّل صح لأن الرسم في
+ * المتصفح نفسه، وبيستخدم نفس خط اللوحة.
+ */
+function drawShareCard(plan: Plan): string | null {
+  try {
+    const c = planCounts(plan);
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const fam = getComputedStyle(document.body).fontFamily || 'sans-serif';
+
+    // خلفية
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#0d0812');
+    g.addColorStop(0.55, '#17101f');
+    g.addColorStop(1, '#0d0812');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+
+    // هيدر
+    ctx.fillStyle = '#c9a227';
+    ctx.fillRect(W - 96, 80, 8, 96);
+    ctx.fillStyle = '#f3e6c8';
+    ctx.font = `700 46px ${fam}`;
+    ctx.fillText('Lucy 936', W - 120, 128);
+    ctx.fillStyle = '#8d8074';
+    ctx.font = `400 26px ${fam}`;
+    ctx.fillText('لوحة واحدة بتشغّل الشغل كله', W - 120, 168);
+
+    // اسم الخطة
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 52px ${fam}`;
+    const name = plan.name.length > 34 ? plan.name.slice(0, 33) + '…' : plan.name;
+    ctx.fillText(name, W - 96, 300);
+    if (plan.version) {
+      ctx.fillStyle = '#c9a227';
+      ctx.font = `400 30px ${fam}`;
+      ctx.fillText(plan.version, W - 96, 344);
+    }
+
+    // العدادات
+    const stats: Array<[number, string, string]> = [
+      [c.built, 'اتبني', '#7ddc9a'],
+      [c.inProgress, 'شغال عليه', '#e0b451'],
+      [c.paper, 'على الورق', '#8d8074'],
+    ];
+    let x = W - 96;
+    for (const [n, label, color] of stats) {
+      ctx.fillStyle = color;
+      ctx.font = `700 76px ${fam}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(String(n), x, 470);
+      ctx.fillStyle = '#b9a98f';
+      ctx.font = `400 28px ${fam}`;
+      ctx.fillText(label, x, 512);
+      x -= 300;
+    }
+    ctx.fillStyle = '#5c5348';
+    ctx.font = `400 26px ${fam}`;
+    ctx.fillText('من ' + c.total + ' بند', W - 96, 566);
+
+    // آخر البنود اللي اتبنت
+    ctx.strokeStyle = '#2a2130';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(W - 96, 606);
+    ctx.lineTo(96, 606);
+    ctx.stroke();
+
+    ctx.fillStyle = '#c9a227';
+    ctx.font = `700 30px ${fam}`;
+    ctx.fillText('آخر اللي اتبنى', W - 96, 664);
+
+    const built = plan.items.filter((i) => i.state === 'built').slice(-6).reverse();
+    let y = 726;
+    for (const it of built) {
+      ctx.fillStyle = '#7ddc9a';
+      ctx.font = `400 24px ${fam}`;
+      ctx.fillText('●', W - 96, y);
+      ctx.fillStyle = '#ece3d6';
+      ctx.font = `400 30px ${fam}`;
+      const t = it.title.length > 40 ? it.title.slice(0, 39) + '…' : it.title;
+      ctx.fillText(t, W - 136, y);
+      if (it.version) {
+        ctx.fillStyle = '#8d8074';
+        ctx.font = `400 22px ${fam}`;
+        ctx.fillText(it.version, 110, y);
+      }
+      y += 64;
+    }
+    if (built.length === 0) {
+      ctx.fillStyle = '#8d8074';
+      ctx.font = `400 28px ${fam}`;
+      ctx.fillText('لسه مفيش بند اتبنى في الخطة دي.', W - 96, 726);
+    }
+
+    // فوتر
+    const today = new Date().toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    ctx.fillStyle = '#5c5348';
+    ctx.font = `400 24px ${fam}`;
+    ctx.fillText(today, W - 96, H - 70);
+    ctx.textAlign = 'left';
+    ctx.fillText('lucy936', 96, H - 70);
+
+    return canvas.toDataURL('image/png');
+  } catch {
+    return null;
+  }
+}
+
 export default function PlansPlanet({ initial }: { initial?: Plan[] }) {
   const [plans, setPlans] = useState<Plan[]>(initial || []);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>(initial ? 'ready' : 'loading');
+  const [share, setShare] = useState<Record<string, string>>({});
+  const [shareErr, setShareErr] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -91,12 +212,43 @@ export default function PlansPlanet({ initial }: { initial?: Plan[] }) {
                   {c.built} من {c.total} اتبني · آخر تحديث <span className="mono">{shortDate(plan.updatedAt)}</span>
                 </p>
               </div>
-              {plan.source ? (
-                <a className="plan-src" href={plan.source} target="_blank" rel="noopener noreferrer">
-                  الخطة الأصلية
-                </a>
-              ) : null}
+              <div className="plan-head-actions">
+                <button
+                  className="btn-sm"
+                  onClick={() => {
+                    const url = drawShareCard(plan);
+                    if (!url) {
+                      setShareErr('مش قادر أرسم الصورة في المتصفح ده.');
+                      return;
+                    }
+                    setShareErr('');
+                    setShare((s) => ({ ...s, [plan.id]: url }));
+                  }}
+                >
+                  صوّر التقدّم
+                </button>
+                {plan.source ? (
+                  <a className="plan-src" href={plan.source} target="_blank" rel="noopener noreferrer">
+                    الخطة الأصلية
+                  </a>
+                ) : null}
+              </div>
             </header>
+
+            {share[plan.id] ? (
+              <div className="plan-share">
+                <img className="plan-share-img" src={share[plan.id]} alt={'صورة تقدّم ' + plan.name} />
+                <div className="co-row-actions">
+                  <a className="btn-sm primary" href={share[plan.id]} download={'lucy936-' + plan.id + '.png'}>
+                    نزّل الصورة
+                  </a>
+                  <button className="btn-sm" onClick={() => setShare((s) => ({ ...s, [plan.id]: '' }))}>
+                    اقفلها
+                  </button>
+                </div>
+              </div>
+            ) : null}
+            {shareErr ? <div className="banner">{shareErr}</div> : null}
 
             <div className="plan-table" role="table" aria-label={`حالة بنود ${plan.name}`}>
               <div className="plan-row plan-th" role="row">

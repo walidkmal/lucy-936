@@ -388,6 +388,7 @@ export function demoCompanies(): CompaniesDoc {
     decisions,
     inbox,
     events,
+    requests: [],
     updatedAt: now(),
   };
 }

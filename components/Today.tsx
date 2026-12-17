@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useState } from 'react';
+
 /**
  * اليوم card: three tasks, chosen from the real board, ticked from here.
  * Nothing is added to the board and nothing is invented: the card reads the
@@ -38,8 +40,167 @@ export default function TodayCard({
   const friday = cairoWeekday() === 5;
   const week = friday ? weekReview(board) : null;
 
+  // ستاند أب الصباحي: نفس اللي في العرض الحي، بس نص واحد جاهز للقراءة أو النسخ.
+  const [standup, setStandup] = useState<{ text: string; at: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [delivery, setDelivery] = useState<any>(null);
+  const [sending, setSending] = useState(false);
+  const [sendMsg, setSendMsg] = useState('');
+  useEffect(() => {
+    let live = true;
+    fetch('/api/standup', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!live || !d) return;
+        if (typeof d.text === 'string') setStandup({ text: d.text, at: d.generatedAt });
+        if (d.delivery) setDelivery(d.delivery);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+
   return (
     <section className="today-wrap">
+
+      {standup ? (
+        <div className="glass today-card standup-card">
+          <div className="today-head">
+            <div>
+              <span className="today-kicker">ستاند أب الصباحي</span>
+              <h2 className="today-title">اللي اتحرك واللي مستني منك</h2>
+            </div>
+            <button
+              className="btn-sm"
+              onClick={() => {
+                navigator.clipboard?.writeText(standup.text);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
+              }}
+            >
+              {copied ? 'اتنسخ' : 'كوبي'}
+            </button>
+          </div>
+          <pre className="standup-text">{standup.text}</pre>
+          <p className="today-foot">نفس الأحداث اللي في العرض الحي، ونفس صندوق القرارات، ونفس الشغل المستني مراجعة. النص ده هو اللي بيتبعت في الميعاد.</p>
+
+          <div className="co-sec">التوصيل — اللوحة بتبعت لوحدها</div>
+          {delivery ? (
+            <>
+              <div className="co-form">
+                <select
+                  className="g-input"
+                  value={delivery.channel || 'inboard'}
+                  onChange={(e) => setDelivery({ ...delivery, channel: e.target.value })}
+                >
+                  <option value="inboard">إشعار جوه اللوحة</option>
+                  <option value="webhook">ويبهوك</option>
+                  <option value="email">إيميل</option>
+                  <option value="ntfy">إشعار على الموبايل (ntfy)</option>
+                </select>
+                {delivery.channel === 'webhook' ? (
+                  <input
+                    className="g-input"
+                    dir="ltr"
+                    placeholder="https://…"
+                    value={delivery.webhookUrl || ''}
+                    onChange={(e) => setDelivery({ ...delivery, webhookUrl: e.target.value })}
+                  />
+                ) : null}
+                {delivery.channel === 'ntfy' ? (
+                  <>
+                    <input
+                      className="g-input"
+                      dir="ltr"
+                      placeholder="topic على ntfy.sh"
+                      value={delivery.ntfyTopic || ''}
+                      onChange={(e) => setDelivery({ ...delivery, ntfyTopic: e.target.value })}
+                    />
+                    <input
+                      className="g-input"
+                      dir="ltr"
+                      placeholder="https://ntfy.sh"
+                      value={delivery.ntfyServer || 'https://ntfy.sh'}
+                      onChange={(e) => setDelivery({ ...delivery, ntfyServer: e.target.value })}
+                    />
+                  </>
+                ) : null}
+                {delivery.channel === 'email' ? (
+                  <input
+                    className="g-input"
+                    dir="ltr"
+                    placeholder="you@example.com"
+                    value={delivery.emailTo || ''}
+                    onChange={(e) => setDelivery({ ...delivery, emailTo: e.target.value })}
+                  />
+                ) : null}
+                <button
+                  className="btn-sm"
+                  disabled={sending}
+                  onClick={async () => {
+                    setSending(true);
+                    setSendMsg('');
+                    try {
+                      const r = await fetch('/api/standup/config', {
+                        method: 'POST',
+                        headers: { 'content-type': 'application/json' },
+                        body: JSON.stringify({
+                          channel: delivery.channel,
+                          webhookUrl: delivery.webhookUrl,
+                          emailTo: delivery.emailTo,
+                          ntfyTopic: delivery.ntfyTopic,
+                          ntfyServer: delivery.ntfyServer,
+                        }),
+                      });
+                      const j = await r.json();
+                      if (j?.delivery) setDelivery(j.delivery);
+                      setSendMsg('اتحفظ');
+                    } catch {
+                      setSendMsg('مش قادر أحفظ');
+                    } finally {
+                      setSending(false);
+                    }
+                  }}
+                >
+                  احفظ القناة
+                </button>
+                <button
+                  className="btn-sm primary"
+                  disabled={sending}
+                  onClick={async () => {
+                    setSending(true);
+                    setSendMsg('');
+                    try {
+                      const r = await fetch('/api/standup/config', {
+                        method: 'POST',
+                        headers: { 'content-type': 'application/json' },
+                        body: JSON.stringify({ action: 'send-now' }),
+                      });
+                      const j = await r.json();
+                      if (j?.delivery) setDelivery(j.delivery);
+                      setSendMsg(j?.ok ? 'اتبعت' : 'ما اتبعتش: ' + (j?.error || 'سبب مش معروف'));
+                    } catch {
+                      setSendMsg('مش قادر أبعت');
+                    } finally {
+                      setSending(false);
+                    }
+                  }}
+                >
+                  ابعت الآن
+                </button>
+              </div>
+              <p className="today-meta">
+                الميعاد: {delivery.scheduleNote || 'كل يوم ٠٧:٣٠ الصبح'} ·{' '}
+                {delivery.lastRunAt
+                  ? 'آخر محاولة ' + new Date(delivery.lastRunAt).toLocaleString('ar-EG-u-nu-latn', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + (delivery.lastError ? ' · ' + delivery.lastError : ' · نجحت')
+                  : 'لسه ما اتبعتش ولا مرة'}
+                {sendMsg ? ' · ' + sendMsg : ''}
+              </p>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       <div className="glass today-card">
         <div className="today-head">
           <div>

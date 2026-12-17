@@ -66,8 +66,12 @@ export async function POST(req: Request) {
 
     if (!title) return NextResponse.json({ error: 'عنوان الشغلانة مطلوب' }, { status: 400, ...NO_STORE });
 
+    // محاكاة: بتتسجل كشغلانة معلّمة ومابتلمسش حد — مفيش سقف بيتنفّذ لأن
+    // مفيش صرف أصلًا، ومفيش عدّاد أداء بيتحرك.
+    const simulate = Boolean(body?.simulate);
+
     // سقف الصرف بيتنفّذ قبل أي كتابة، والنتيجة بتتسجل في صندوق القرارات.
-    const blocked = await mutateCompanies((doc) => {
+    const blocked = simulate ? null : await mutateCompanies((doc) => {
       const { company, role } = findRole(doc, companyId, roleId);
       if (!company) throw new Error('الشركة مش موجودة');
       if (!role) throw new Error('الدور مش موجود');
@@ -107,17 +111,31 @@ export async function POST(req: Request) {
         cost,
         status: 'queued',
         createdAt: new Date().toISOString(),
+        ...(simulate ? { simulated: true } : {}),
       };
       doc.jobs.unshift(next);
-      role.perf.jobs += 1;
+      if (!simulate) role.perf.jobs += 1;
+      if (simulate) {
+        logEvent(doc, {
+          actor: 'instinct',
+          companyId,
+          roleId,
+          jobId: next.id,
+          kind: 'assign',
+          text: `جرّب شغلانة «${title}» على «${role.name}» في «${company.name}» (محاكاة)`,
+          why: 'محاكاة — ما اتنفّذش وملمسش أي حاجة حقيقية.',
+        });
+      }
       const dec = logDecision(doc, {
         actor: 'instinct',
         companyId,
         roleId,
         jobId: next.id,
-        action: `وزّع شغلانة «${title}» على «${role.name}» في «${company.name}»`,
-        why: clean(body?.why, 600) || 'توزيع من الـCOO حسب الدور.',
-        touched: 'طابور الدور + سجل الأداء',
+        action: simulate
+          ? `جرّب شغلانة «${title}» على «${role.name}» في وضع محاكاة`
+          : `وزّع شغلانة «${title}» على «${role.name}» في «${company.name}»`,
+        why: clean(body?.why, 600) || (simulate ? 'محاكاة من الـCOO: النتيجة تتشاف قبل التنفيذ.' : 'توزيع من الـCOO حسب الدور.'),
+        touched: simulate ? 'طابور المحاكاة (مش سجل الأداء)' : 'طابور الدور + سجل الأداء',
         undoable: true,
       });
       return { job: next, decisionId: dec.id };
@@ -155,6 +173,67 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, ...out, doc, summary: summarize(doc) }, NO_STORE);
   }
 
+  if (action === 'job.promote') {
+    const jobId = String(body?.jobId || '');
+    const out = await mutateCompanies((doc) => {
+      const sim = doc.jobs.find((j) => j.id === jobId);
+      if (!sim) throw new Error('الشغلانة مش موجودة');
+      if (!sim.simulated) throw new Error('الشغلانة دي مش محاكاة');
+      if (sim.promotedTo) throw new Error('المحاكاة دي اتحوّلت لشغلانة حقيقية خلاص');
+      const { company, role } = findRole(doc, sim.companyId, sim.roleId);
+      if (!company || !role) throw new Error('الشركة أو الدور مش موجود');
+      const breach = limitBreach(role, sim.cost);
+      if (breach) {
+        raiseInbox(doc, {
+          kind: 'limit',
+          companyId: sim.companyId,
+          roleId: sim.roleId,
+          question: `تنفيذ شغلانة «${sim.title}» بعد المحاكاة على «${role.name}» في «${company.name}»: ${breach} أأذن؟`,
+        });
+        logDecision(doc, {
+          actor: 'instinct',
+          companyId: sim.companyId,
+          roleId: sim.roleId,
+          jobId: sim.id,
+          action: `وقف تنفيذ شغلانة «${sim.title}» بعد المحاكاة`,
+          why: breach,
+          touched: 'صندوق القرارات (سطر جديد)',
+          undoable: false,
+        });
+        return { blocked: breach };
+      }
+      const real: Job = {
+        id: newId('job'),
+        companyId: sim.companyId,
+        roleId: sim.roleId,
+        title: sim.title,
+        brief: sim.brief,
+        cost: sim.cost,
+        status: 'queued',
+        createdAt: new Date().toISOString(),
+      };
+      doc.jobs.unshift(real);
+      role.perf.jobs += 1;
+      sim.promotedTo = real.id;
+      logDecision(doc, {
+        actor: 'user',
+        companyId: sim.companyId,
+        roleId: sim.roleId,
+        jobId: real.id,
+        action: `نفّذ شغلانة «${sim.title}» بعد ما شاف المحاكاة`,
+        why: clean(body?.why, 600) || 'صاحب اللوحة شاف نتيجة المحاكاة وطلب التنفيذ.',
+        touched: 'طابور الدور + سجل الأداء',
+        undoable: false,
+      });
+      return { job: real, from: sim.id };
+    });
+    if (out && (out as any).blocked) {
+      return NextResponse.json({ blocked: true, reason: (out as any).blocked }, { status: 409, ...NO_STORE });
+    }
+    const doc = await readCompanies();
+    return NextResponse.json({ ok: true, ...out, doc, summary: summarize(doc) }, NO_STORE);
+  }
+
   if (action === 'job.review') {
     const jobId = String(body?.jobId || '');
     const verdict = body?.verdict === 'accepted' ? 'accepted' : body?.verdict === 'rejected' ? 'rejected' : null;
@@ -169,7 +248,7 @@ export async function POST(req: Request) {
       const { company, role } = findRole(doc, job.companyId, job.roleId);
       job.status = verdict;
       job.review = { verdict, why, at: new Date().toISOString() };
-      if (role) {
+      if (role && !job.simulated) {
         if (verdict === 'accepted') role.perf.accepted += 1;
         else role.perf.rejected += 1;
       }

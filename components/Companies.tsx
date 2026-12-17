@@ -39,6 +39,8 @@ type Job = {
   deliveredAt?: string;
   report?: string;
   review?: { verdict: 'accepted' | 'rejected'; why: string; at: string };
+  simulated?: boolean;
+  promotedTo?: string;
 };
 
 type Decision = {
@@ -66,7 +68,23 @@ type InboxItem = {
   answer?: { text: string; at: string };
 };
 
-type Doc = { companies: Company[]; jobs: Job[]; decisions: Decision[]; inbox: InboxItem[]; updatedAt: string };
+type InterRequest = {
+  id: string;
+  fromCompanyId: string;
+  fromRoleId?: string;
+  toCompanyId: string;
+  toRoleId: string;
+  title: string;
+  brief: string;
+  cost: number | null;
+  status: 'open' | 'accepted' | 'rejected';
+  createdAt: string;
+  decidedAt?: string;
+  why?: string;
+  jobId?: string;
+};
+
+type Doc = { companies: Company[]; jobs: Job[]; decisions: Decision[]; inbox: InboxItem[]; requests?: InterRequest[]; updatedAt: string };
 
 type LiveEvent = {
   id: string;
@@ -113,6 +131,7 @@ const KIND_LABEL: Record<string, string> = {
   inbox: 'صندوق',
   'inbox-answer': 'رد',
   company: 'شركة',
+  request: 'طلب',
 };
 
 /** الوقت النسبي — بيتحسب على الساعة اللي جوه الصفحة، وبيتحدث مع كل سحب. */
@@ -173,7 +192,9 @@ export default function Companies({ onSummary, demo = false, focus = null }: { o
   // forms — كلها فاضية، المستخدم هو اللي بيكتب
   const [co, setCo] = useState({ name: '', note: '' });
   const [role, setRole] = useState({ name: '', instructions: '', spend: '' });
-  const [job, setJob] = useState({ title: '', brief: '', cost: '' });
+  const [job, setJob] = useState({ title: '', brief: '', cost: '', simulate: false });
+  const [req, setReq] = useState({ to: '', title: '', brief: '', cost: '' });
+  const [reqWhy, setReqWhy] = useState<Record<string, string>>({});
   const [report, setReport] = useState('');
   const [reviewWhy, setReviewWhy] = useState('');
   const [answer, setAnswer] = useState<Record<string, string>>({});
@@ -274,7 +295,7 @@ export default function Companies({ onSummary, demo = false, focus = null }: { o
     setMemText('');
     setReport('');
     setReviewWhy('');
-    setJob({ title: '', brief: '', cost: '' });
+    setJob({ title: '', brief: '', cost: '', simulate: false });
   }, [activeRole?.id]);
 
   return (
@@ -662,6 +683,7 @@ export default function Companies({ onSummary, demo = false, focus = null }: { o
                       <div className="co-job-head">
                         <b>{j.title}</b>
                         <span className={`co-badge s-${j.status}`}>{STATUS_LABEL[j.status]}</span>
+                        {j.simulated ? <span className="co-badge s-sim">محاكاة</span> : null}
                         <span className="co-dim mono">{stamp(j.createdAt)}{j.cost !== null ? ` · ${j.cost} ج.م` : ''}</span>
                       </div>
                       {j.brief && <p className="co-dim">{j.brief}</p>}
@@ -682,6 +704,19 @@ export default function Companies({ onSummary, demo = false, focus = null }: { o
                           </button>
                         </div>
                       )}
+                      {j.simulated && !j.promotedTo && (
+                        <div className="co-row-actions" style={{ marginTop: 8 }}>
+                          <button
+                            className="btn-sm primary"
+                            disabled={busy}
+                            onClick={() => void send('/api/companies/jobs', { action: 'job.promote', jobId: j.id })}
+                          >
+                            نفّذها بجد
+                          </button>
+                          <span className="co-dim">المحاكاة نفسها مابتتحسبش في الطابور ولا في الأداء.</span>
+                        </div>
+                      )}
+                      {j.promotedTo && <p className="co-dim">اتحوّلت لشغلانة حقيقية.</p>}
                       {j.status === 'delivered' && (
                         <div className="co-form">
                           <input className="g-input" placeholder="سبب المراجعة" value={reviewWhy} onChange={(e) => setReviewWhy(e.target.value)} />
@@ -732,6 +767,12 @@ export default function Companies({ onSummary, demo = false, focus = null }: { o
                     <input className="g-input" dir="ltr" inputMode="decimal" placeholder="تكلفة مقدّرة (اختياري)" value={job.cost} onChange={(e) => setJob({ ...job, cost: e.target.value })} />
                   </div>
                   <textarea className="co-textarea" placeholder="تفاصيل الشغلانة" value={job.brief} onChange={(e) => setJob({ ...job, brief: e.target.value })} />
+                  <label className="co-sim-toggle">
+                    <input type="checkbox" checked={job.simulate} onChange={(e) => setJob({ ...job, simulate: e.target.checked })} />
+                    <span>
+                      <b>محاكاة</b> — تتسجل وتتشاف النتيجة، بس ما بتتحسبش في الطابور ولا في الأداء، وما بتنفّذش أي حاجة بره اللوحة.
+                    </span>
+                  </label>
                   <button
                     className="btn-sm primary"
                     disabled={busy || !job.title.trim()}
@@ -743,11 +784,12 @@ export default function Companies({ onSummary, demo = false, focus = null }: { o
                         title: job.title,
                         brief: job.brief,
                         cost: job.cost === '' ? null : Number(job.cost),
+                        simulate: job.simulate,
                       });
-                      if (ok) setJob({ title: '', brief: '', cost: '' });
+                      if (ok) setJob({ title: '', brief: '', cost: '', simulate: false });
                     }}
                   >
-                    وزّع الشغلانة
+                    {job.simulate ? 'جرّبها (محاكاة)' : 'وزّع الشغلانة'}
                   </button>
 
                   <div className="co-row-actions" style={{ marginTop: 10 }}>
@@ -759,6 +801,102 @@ export default function Companies({ onSummary, demo = false, focus = null }: { o
                       {activeRole.archived ? 'رجّع الدور' : 'افصل الدور (بيحفظ تاريخه)'}
                     </button>
                   </div>
+
+                  <div className="co-sec">اطلب من شركة تانية</div>
+                  <p className="hint">
+                    الطلب بيسيب سطر في صندوق القرارات، وما بيتنفّذش غير لما توافق. لما توافق، الشغلانة بتتعمل على الدور
+                    اللي هيستلمها بحدوده هو — لو عدّت سقفه، الطلب بيفضل مفتوح والسقف بيقول سببه.
+                  </p>
+                  <div className="co-form">
+                    <select
+                      className="g-input"
+                      value={req.to}
+                      onChange={(e) => setReq({ ...req, to: e.target.value })}
+                    >
+                      <option value="">اختار الشركة والدور اللي هيستلموا</option>
+                      {(doc?.companies || [])
+                        .filter((c2) => c2.id !== c.id)
+                        .flatMap((c2) =>
+                          c2.roles
+                            .filter((r2) => !r2.archived)
+                            .map((r2) => (
+                              <option key={c2.id + ':' + r2.id} value={c2.id + ':' + r2.id}>
+                                {c2.name} / {r2.name}
+                              </option>
+                            )),
+                        )}
+                    </select>
+                    <input className="g-input" placeholder="عنوان الطلب" value={req.title} onChange={(e) => setReq({ ...req, title: e.target.value })} />
+                    <input className="g-input" dir="ltr" inputMode="decimal" placeholder="تكلفة مقدّرة (اختياري)" value={req.cost} onChange={(e) => setReq({ ...req, cost: e.target.value })} />
+                  </div>
+                  <textarea className="co-textarea" placeholder="تفاصيل الطلب" value={req.brief} onChange={(e) => setReq({ ...req, brief: e.target.value })} />
+                  <button
+                    className="btn-sm"
+                    disabled={busy || !req.to || !req.title.trim()}
+                    onClick={async () => {
+                      const [toCompanyId, toRoleId] = req.to.split(':');
+                      const ok = await send('/api/companies/requests', {
+                        action: 'request.create',
+                        fromCompanyId: c.id,
+                        fromRoleId: activeRole.id,
+                        toCompanyId,
+                        toRoleId,
+                        title: req.title,
+                        brief: req.brief,
+                        cost: req.cost === '' ? null : Number(req.cost),
+                      });
+                      if (ok) setReq({ to: '', title: '', brief: '', cost: '' });
+                    }}
+                  >
+                    ابعت الطلب
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* طلبات بين الشركات */}
+      <div className="glass settings">
+        <h2>طلبات بين الشركات</h2>
+        <p>شركة بتطلب شغلة من شركة تانية. الطلب ما بيتنفّذش لوحده — بيستنى قرارك، ولما توافق الشغلانة بتتعمل على الدور اللي هيستلمها بحدوده.</p>
+        {(doc?.requests || []).length === 0 && <p className="hint">مفيش طلبات بين شركات لسه.</p>}
+        {(doc?.requests || []).map((r) => {
+          const from = doc?.companies.find((x) => x.id === r.fromCompanyId);
+          const to = doc?.companies.find((x) => x.id === r.toCompanyId);
+          const toRole = to?.roles.find((x) => x.id === r.toRoleId);
+          return (
+            <div key={r.id} className="co-job">
+              <div className="co-job-head">
+                <b>{r.title}</b>
+                <span className={`co-badge s-${r.status === 'open' ? 'queued' : r.status === 'accepted' ? 'accepted' : 'rejected'}`}>
+                  {r.status === 'open' ? 'مستني قرارك' : r.status === 'accepted' ? 'اتنفّذ' : 'اترفض'}
+                </span>
+                <span className="co-dim mono">
+                  {stamp(r.createdAt)} · من «{from?.name || '—'}» لـ«{to?.name || '—'}» / {toRole?.name || '—'}
+                  {r.cost !== null ? ` · ${r.cost} ج.م` : ''}
+                </span>
+              </div>
+              {r.brief && <p className="co-dim">{r.brief}</p>}
+              {r.why && <p className="co-dim">السبب: {r.why}</p>}
+              {r.status === 'open' && (
+                <div className="co-form">
+                  <input className="g-input" placeholder="سبب الرفض (لو رفضت)" value={reqWhy[r.id] || ''} onChange={(e) => setReqWhy({ ...reqWhy, [r.id]: e.target.value })} />
+                  <button
+                    className="btn-sm primary"
+                    disabled={busy}
+                    onClick={() => void send('/api/companies/requests', { action: 'request.accept', id: r.id })}
+                  >
+                    أأذن — نفّذها
+                  </button>
+                  <button
+                    className="btn-sm"
+                    disabled={busy || !(reqWhy[r.id] || '').trim()}
+                    onClick={() => void send('/api/companies/requests', { action: 'request.reject', id: r.id, why: reqWhy[r.id] })}
+                  >
+                    ارفض
+                  </button>
                 </div>
               )}
             </div>

@@ -3,13 +3,18 @@
 import type { Board } from '@/lib/types';
 import { val } from '@/lib/types';
 import { SURFACE } from '@/lib/surface';
+import { PROMPTS, PROMPT_CATS } from '@/lib/prompts';
 
-export type PlanetId = 'goals' | 'projects' | 'plans' | 'expenses' | 'memory' | 'files' | 'governance' | 'agents' | 'providers' | 'tools' | 'devices' | 'accounts';
+export type PlanetId = 'goals' | 'projects' | 'plans' | 'calendar' | 'rules' | 'prompts' | 'whiteboard' | 'expenses' | 'memory' | 'files' | 'governance' | 'agents' | 'providers' | 'tools' | 'devices' | 'accounts';
 
 export const PLANETS: Array<{ id: PlanetId; name: string; en: string; glyph: string }> = [
   { id: 'goals', name: 'الأهداف', en: 'goals', glyph: '✦' },
   { id: 'projects', name: 'المشاريع', en: 'projects', glyph: '◍' },
   { id: 'plans', name: 'الخطط', en: 'plans', glyph: '▦' },
+  { id: 'rules', name: 'القواعد', en: 'rules', glyph: '⌂' },
+  { id: 'calendar', name: 'التقويم', en: 'calendar', glyph: '▤' },
+  { id: 'prompts', name: 'البرومبتات', en: 'prompts', glyph: '❝' },
+  { id: 'whiteboard', name: 'السبورة', en: 'whiteboard', glyph: '✎' },
   { id: 'expenses', name: 'المصاريف', en: 'expenses', glyph: '◇' },
   { id: 'memory', name: 'الذاكرة', en: 'memory', glyph: '◌' },
   { id: 'files', name: 'الملفات', en: 'files', glyph: '▤' },
@@ -100,6 +105,39 @@ export function planetStat(id: PlanetId, board: Board, s: CosmosStats): { stat: 
           ? `${built} من ${items.length} اتبني · ${plans.length === 1 ? 'خطة واحدة' : `${plans.length} خطط`}`
           : 'مفيش خطة مسجلة',
         wired: plans.length > 0,
+      };
+    }
+    case 'rules': {
+      const rules = board.rules;
+      const items = rules?.items || [];
+      const on = items.filter((r: any) => r.active).length;
+      return {
+        stat: items.length ? `${on} بند شغال من ${items.length}${rules?.ackAt ? ' · اتراجعت' : ' · لسه ما اتراجعتش'}` : 'مفيش قواعد مسجلة',
+        wired: items.length > 0,
+      };
+    }
+    case 'calendar': {
+      const tasks = board.projects.flatMap((p) => p.steps.flatMap((s) => s.tasks));
+      const dated = tasks.filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t.due?.v || '').trim())).length;
+      return {
+        stat: dated ? `${dated} تاسك بتاريخ · ${tasks.length - dated} من غير تاريخ` : 'مفيش تواريخ على التاسكات',
+        wired: dated > 0,
+      };
+    }
+    case 'prompts': {
+      const n = PROMPTS.length;
+      const cats = PROMPT_CATS.length;
+      return {
+        stat: `${n} برومبت في ${cats} فئات · جوه اللوحة، بدون سيرفر`,
+        wired: n > 0,
+      };
+    }
+    case 'whiteboard': {
+      const wb = (board as any).whiteboards || {};
+      const keys = Object.keys(wb);
+      return {
+        stat: keys.length ? `${keys.length} رسمة محفوظة` : 'سبورة فاضية — ارسم خطة مشروعك',
+        wired: true,
       };
     }
     case 'expenses': {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import ReceiptScan from './ReceiptScan';
 import { GOLD_TONE, VIOLET_TONE } from '@/lib/colors';
 import {
   type Ledger,
@@ -275,6 +276,12 @@ export default function ExpensesPlanet({ ledger, onChanged }: { ledger: Ledger; 
 
       {tab === 'month' && (
         <>
+          <ReceiptScan
+            onAmount={(amount, text) => {
+              setDraft((d) => ({ ...d, amount, note: d.note || text.split('\n').filter(Boolean).slice(0, 1).join(' ').slice(0, 80) }));
+            }}
+          />
+
           {ledger.categories.length === 0 ? (
             <div className="glass xp-add">
               <b className="xp-emptytitle">أول حاجة: ضيف فئة</b>

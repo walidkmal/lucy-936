@@ -73,6 +73,13 @@ export type Job = {
   deliveredAt?: string;
   report?: string;
   review?: { verdict: 'accepted' | 'rejected'; why: string; at: string };
+  /**
+   * محاكاة: الشغلانة دي اتجرّبت وما اتنفّذتش. مابتتحسبش في الطابور ولا في
+   * سجل الأداء ولا في أي عدّاد على اللوحة، ومالهاش أي أثر بره اللوحة.
+   */
+  simulated?: boolean;
+  /** لو المحاكاة اتحوّلت لشغلانة حقيقية: رقم الشغلانة الحقيقية. */
+  promotedTo?: string;
 };
 
 export type Decision = {
@@ -121,7 +128,8 @@ export type LiveKind =
   | 'fire'
   | 'inbox'
   | 'inbox-answer'
-  | 'company';
+  | 'company'
+  | 'request';
 
 export type LiveEvent = {
   id: string;
@@ -137,16 +145,42 @@ export type LiveEvent = {
 
 export type RoleLiveState = 'paused' | 'waiting' | 'working' | 'reviewing' | 'idle';
 
+/**
+ * طلب بين شركتين: شركة (بدور) بتطلب شغلة من شركة تانية (بدور)، والطلب ما
+ * بيتنفّذش لوحده — بيقف في صندوق القرارات لحد ما صاحب اللوحة يقول أأذن،
+ * وبعدها بس الشغلانة بتتعمل على الدور اللي هيستلمها بحدوده هو.
+ */
+export type RequestStatus = 'open' | 'accepted' | 'rejected';
+
+export type InterRequest = {
+  id: string;
+  fromCompanyId: string;
+  fromRoleId?: string;
+  toCompanyId: string;
+  toRoleId: string;
+  title: string;
+  brief: string;
+  cost: number | null;
+  status: RequestStatus;
+  createdAt: string;
+  decidedAt?: string;
+  decidedBy?: 'user' | 'instinct';
+  why?: string;
+  jobId?: string;
+  inboxId?: string;
+};
+
 export type CompaniesDoc = {
   companies: Company[];
   jobs: Job[];
   decisions: Decision[];
   inbox: InboxItem[];
   events: LiveEvent[];
+  requests: InterRequest[];
   updatedAt: string;
 };
 
-const EMPTY: CompaniesDoc = { companies: [], jobs: [], decisions: [], inbox: [], events: [], updatedAt: '' };
+const EMPTY: CompaniesDoc = { companies: [], jobs: [], decisions: [], inbox: [], events: [], requests: [], updatedAt: '' };
 
 export function newId(prefix: string): string {
   return `${prefix}-${randomBytes(6).toString('hex')}`;
@@ -182,6 +216,7 @@ function normalize(d: any): CompaniesDoc {
     decisions: Array.isArray(d?.decisions) ? d.decisions : [],
     inbox: Array.isArray(d?.inbox) ? d.inbox : [],
     events: Array.isArray(d?.events) ? d.events : [],
+    requests: Array.isArray(d?.requests) ? d.requests : [],
     updatedAt: String(d?.updatedAt || ''),
   };
 }
@@ -331,7 +366,8 @@ export function raiseInbox(
 /** ملخص بسيط بيتعرض في الرأس. */
 export function summarize(doc: CompaniesDoc) {
   const open = doc.inbox.filter((i) => i.status === 'open').length;
-  const jobs = doc.jobs.filter((j) => j.status === 'queued' || j.status === 'delivered').length;
+  const jobs = doc.jobs.filter((j) => !j.simulated && (j.status === 'queued' || j.status === 'delivered')).length;
   const roles = doc.companies.reduce((n, c) => n + c.roles.filter((r) => !r.archived).length, 0);
-  return { companies: doc.companies.length, roles, open, jobs };
+  const requests = (doc.requests || []).filter((r) => r.status === 'open').length;
+  return { companies: doc.companies.length, roles, open, jobs, requests };
 }

@@ -3167,3 +3167,185 @@ select:-webkit-autofill {
 .perf-row:last-child { border-bottom: none; }
 :root[data-theme='dark'] .perf-grid b { color: var(--gold); }
 @media (max-width: 720px) { .perf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ============================================================
+   الموبايل: شريط أقسام أفقي واحد فوق، والكوزموس تحته، والبانل
+   بياخد باقي الشاشة وبيسكرول جوّاه. الديسكتوب ما بيتلمسش.
+   ============================================================ */
+@media (max-width: 760px) {
+  .shell { display: flex; flex-direction: column; }
+
+  /* الشريط: صف واحد قصير، بيسكرول أفقي، ومش بيطول لتحت */
+  .rail {
+    position: absolute;
+    top: calc(var(--brandh, 0px) + 6px);
+    left: 6px;
+    right: 6px;
+    width: auto;
+    height: 52px;
+    max-height: 52px;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: rgba(10, 6, 12, 0.92);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    z-index: 22;
+    scrollbar-width: none;
+  }
+  .rail::-webkit-scrollbar { display: none; }
+
+  /* الكروت التلاتة الكبيرة تبقى شيبس في نفس الصف */
+  .rail .entry-cards { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 5px; flex: 0 0 auto; }
+  .rail .entry-card { flex: 0 0 auto; width: auto; padding: 4px 9px; display: flex; flex-direction: row; align-items: center; gap: 6px; }
+  .rail .entry-sub { display: none; }
+  .rail .entry-name { white-space: nowrap; font-size: 11px; }
+  .rail .entry-num { font-size: 12px; }
+
+  .railcard { flex: 0 0 auto; width: auto; height: 42px; padding: 3px 9px; display: flex; flex-direction: column; justify-content: center; gap: 1px; overflow: hidden; }
+  .railcard .rc-top { gap: 4px; }
+  .railcard .rc-name { font-size: 11px; white-space: nowrap; }
+  .railcard .rc-stat { font-size: 9px; line-height: 1.2; white-space: nowrap; max-width: 118px; overflow: hidden; text-overflow: ellipsis; }
+  .rail-foot { display: none; }
+
+  /* البانل: من تحت الهيدر والشريط لحد آخر الشاشة، والسكرول جوّاه */
+  .panel {
+    left: 6px;
+    right: 6px;
+    width: auto;
+    top: calc(var(--brandh, 0px) + 52px + var(--hud-h, 0px) + 12px);
+    bottom: 6px;
+    border-radius: 14px;
+  }
+  .panel-body { padding-bottom: var(--s4); }
+}
+
+@media (max-width: 760px) {
+  /* الأرقام اللي في الكروت التلاتة موجودة أصلاً في شريط الإحصاء فوق، فالشريط كله يبقى للتابات */
+  .rail .entry-cards { display: none; }
+}
+
+/* ستاند أب الصباحي — نص واحد يتقرا من غير ما تفتح اللوحة */
+.standup-card { margin: 0 0 12px; }
+.standup-text { white-space: pre-wrap; font-family: var(--font-body, inherit); font-size: 13px; line-height: 1.9; color: var(--text); margin: 0; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 11px; background: #ffffff08; max-height: 320px; overflow: auto; }
+.standup-empty { color: var(--muted); font-size: 12px; margin: 0; }
+
+/* وضع محاكاة */
+.co-badge.s-sim { background: #b98a2a22; color: #e0b451; border-color: #b98a2a66; }
+.co-sim-toggle { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--muted); line-height: 1.8; margin: 4px 0 10px; }
+.co-sim-toggle input { margin-top: 4px; accent-color: #c9a227; }
+
+/* تاب القواعد */
+.rules-wrap { display: flex; flex-direction: column; gap: 10px; }
+.rules-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding: 12px 14px; }
+.rules-ack { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.rule-card { padding: 12px 14px; }
+.rule-card.rule-off { opacity: .62; }
+.rule-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+.rule-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.rule-toggle input { accent-color: #c9a227; }
+.rule-text { margin: 0; font-size: 13px; line-height: 1.9; color: var(--text); }
+
+/* السبورة (Excalidraw) */
+.wb-wrap { display: flex; flex-direction: column; gap: 8px; }
+.wb-bar { align-items: center; }
+.wb-canvas { height: min(70vh, 620px); border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: #0d0812; }
+.wb-canvas .excalidraw { --color-primary: #c9a227; }
+
+/* اقرا فاتورة */
+.rs-wrap { margin-bottom: 10px; }
+.rs-amounts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.rs-text { white-space: pre-wrap; max-height: 220px; overflow: auto; font-size: 12px; line-height: 1.8; background: #ffffff08; border: 1px solid var(--line-2); border-radius: 10px; padding: 10px; margin: 0 0 8px; }
+
+/* صورة التقدّم */
+.plan-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.plan-share { margin: 10px 0 4px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.plan-share-img { width: 100%; max-width: 340px; border-radius: 12px; border: 1px solid var(--line-2); }
+
+/* ---- تاب البرومبتات: مكتبة ثابتة جوه اللوحة، بحث وفلاتر client-side ---- */
+.prompt-wrap { display: grid; gap: var(--s4); }
+.prompt-tools { padding: var(--s4); display: grid; gap: var(--s3); }
+.prompt-search { width: 100%; }
+.prompt-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.prompt-cat {
+  font: inherit; font-size: 11px; line-height: 1.4; cursor: pointer;
+  padding: 5px 10px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: transparent; color: var(--muted);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.prompt-cat:hover { background: rgba(214, 178, 214, 0.1); color: var(--text); }
+.prompt-cat.on { border-color: var(--purple, #cdb0dc); color: var(--text); background: rgba(180, 142, 201, 0.16); }
+.prompt-cat span { font-size: 10px; color: var(--muted); }
+.prompt-note { margin: 0; font-size: 12px; line-height: 1.9; color: var(--muted-2); max-width: 78ch; border-inline-start: 2px solid var(--line-2); padding-inline-start: 10px; }
+.prompt-count { font-size: 11px; color: var(--muted); }
+.prompt-card { padding: var(--s4); display: grid; gap: var(--s3); }
+.prompt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
+.prompt-head b { font-size: 14px; line-height: 1.6; color: var(--text); }
+.prompt-what { margin: 0; font-size: 12px; line-height: 1.9; color: var(--muted-2); }
+.prompt-body {
+  margin: 0; padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--line-2); background: rgba(0, 0, 0, 0.22);
+  font-family: inherit; font-size: 12.5px; line-height: 2; color: var(--text);
+  white-space: pre-wrap; word-break: break-word;
+}
+.prompt-meta { display: grid; gap: 4px; font-size: 11px; line-height: 1.8; color: var(--muted); }
+.prompt-meta em { font-style: normal; color: var(--muted-2); }
+.prompt-fail { margin: 0; font-size: 11px; color: var(--red); }
+
+/* ---- تاب التقويم: FullCalendar v7 (Standard، MIT) بستايل اللوحة ---- */
+.cal-wrap { display: grid; gap: var(--s4); }
+.cal-head { padding: var(--s4); display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
+.cal-body { padding: var(--s4); }
+/* الثيم الكلاسيكي بيتلوّن من متغيراته: بنربطها بمتغيرات اللوحة، فالوضع الغامق
+   والفاتح بيشتغلوا لوحدهم من غير نسخة تانية من الاستايل. */
+.cal-body {
+  --fc-classic-background: transparent;
+  --fc-classic-faint: color-mix(in srgb, var(--text) 4%, transparent);
+  --fc-classic-muted: color-mix(in srgb, var(--text) 8%, transparent);
+  --fc-classic-strong: color-mix(in srgb, var(--text) 14%, transparent);
+  --fc-classic-foreground: var(--text);
+  --fc-classic-faint-foreground: var(--muted-2);
+  --fc-classic-muted-foreground: var(--muted);
+  --fc-classic-border: var(--line-2);
+  --fc-classic-strong-border: var(--line-2);
+  --fc-classic-button: transparent;
+  --fc-classic-button-border: var(--line-2);
+  --fc-classic-button-foreground: var(--muted);
+  --fc-classic-button-strong: rgba(180, 142, 201, 0.22);
+  --fc-classic-button-strong-border: var(--line-2);
+  --fc-classic-button-font-size: 11px;
+  --fc-classic-day-header-font-size: 11px;
+  --fc-classic-day-number-font-size: 11px;
+  --fc-classic-event-font-size: 11px;
+  --fc-classic-event-radius: 6px;
+  --fc-classic-primary: rgba(180, 142, 201, 0.95);
+  --fc-classic-today: rgba(214, 178, 214, 0.1);
+  font-family: inherit;
+}
+
+/* ---- QR + الخدمات الاختيارية ---- */
+.qr-box { display: grid; gap: 8px; justify-items: start; }
+.qr-box canvas { border-radius: 10px; border: 1px solid var(--line-2); background: #fff; }
+.qr-link { font-size: 10px; color: var(--muted); word-break: break-all; direction: ltr; text-align: left; }
+.qr-cap { font-size: 11px; color: var(--muted-2); }
+.proj-qr-btn { margin-inline-start: auto; }
+.proj-qr { padding: var(--s4); margin-bottom: var(--s3); }
+.integ-sum { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 14px; }
+.integ-list { display: grid; gap: 10px; }
+.integ-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(180px, 2fr) auto; gap: 10px; align-items: center; }
+.integ-name { display: grid; gap: 2px; }
+.integ-name b { font-size: 12.5px; color: var(--text); font-weight: 600; }
+.integ-name em { font-style: normal; font-size: 11px; color: var(--muted); }
+.integ-input { font-size: 11px; }
+.integ-state { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.integ-state.on { color: var(--green); }
+@media (max-width: 720px) {
+  .integ-row { grid-template-columns: 1fr; }
+}

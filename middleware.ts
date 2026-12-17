@@ -7,7 +7,7 @@ const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  * المسارات اللي لازم تشتغل في الديمو: الدخول والخروج (الجلسة)، وإعادة التصفير
  * (محمية بالـCRON_SECRET جوه المسار نفسه).
  */
-const ALLOWED = new Set(['/api/auth/login', '/api/auth/logout', '/api/cron/demo-reset']);
+const ALLOWED = new Set(['/api/auth/login', '/api/auth/logout', '/api/cron/demo-reset', '/api/demo/session']);
 
 /**
  * في وضع الديمو مفيش أي كتابة: كل POST/PUT/PATCH/DELETE على الـAPI بيرجع 403
